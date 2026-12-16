@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { ProductCard } from '@/components/storefront/product-card'
 import type { StoreProduct } from '@/lib/catalog'
 import { getProducts } from '@/lib/catalog'
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams
   const query = q.trim().slice(0, 100)
-  if (!query) notFound()
+  if (!query) redirect('/shop')
 
   let products: StoreProduct[] = []
   let catalogError = false
@@ -36,7 +36,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <main className="wrap search-page">
       <div className="search-page-heading">
-        <p className="eyebrow">JUMIA LISTING SNAPSHOT</p>
+        <p className="eyebrow">SEARCH</p>
         <h1>Results for <em>&ldquo;{query}&rdquo;</em></h1>
         <Link href="/">Back to the store</Link>
       </div>
@@ -47,7 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       ) : matches.length ? (
         <div className="product-grid">{matches.map((product) => <ProductCard key={product.id} product={product} />)}</div>
       ) : (
-        <p className="catalog-state" role="status">No products in the saved listing snapshot match that search.</p>
+        <p className="catalog-state" role="status">No products in the store match that search.</p>
       )}
     </main>
   )

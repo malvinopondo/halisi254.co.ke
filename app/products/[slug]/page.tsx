@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (!product || product.currencyCode !== 'KES') return { title: 'Product not found | Halisi Brand' }
     return {
       title: `${product.name} | Halisi Brand`,
-      description: product.description.slice(0, 160) || `View ${product.name} in Halisi Brand's Jumia listing snapshot.`,
+      description: product.description.slice(0, 160) || `View ${product.name} at Halisi Brand.`,
     }
   } catch {
     return { title: 'Product unavailable | Halisi Brand' }

@@ -16,6 +16,3 @@ export const deliveryRates: DeliveryRate[] = [
   },
 ]
 
-export const deliveryIsConfigured = deliveryRates.length > 0
-export const directInventoryIsVerified = false
-export const checkoutIsConfigured = deliveryIsConfigured && directInventoryIsVerified

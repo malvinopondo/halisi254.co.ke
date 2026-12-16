@@ -23,7 +23,7 @@ export function StorefrontHeader() {
   const currencyCode = items[0]?.currencyCode ?? 'KES'
 
   return <>
-    <div className="announcement"><span>Jumia Itel Store listing snapshot · 26 Nov 2026</span><span className="announcement-divider" /><span>KES 500 flat delivery · secure Stripe checkout after stock confirmation</span></div>
+    <div className="announcement"><span>Flat KES 500 delivery in Kenya · Prices in KES</span></div>
     <header className="site-header">
       <div className="wrap header-main">
         <Link className="wordmark" href="/" aria-label="Halisi Brand home">
@@ -32,7 +32,7 @@ export function StorefrontHeader() {
         <form className="search-box" action="/search" method="get" role="search">
           <Search size={17} aria-hidden="true" />
           <label className="sr-only" htmlFor="store-search">Search products</label>
-          <input id="store-search" type="search" name="q" placeholder="Search the Jumia catalog snapshot" maxLength={100} />
+          <input id="store-search" type="search" name="q" placeholder="Search phones, TVs, earbuds…" maxLength={100} />
           <button type="submit">Search</button>
         </form>
         <div className="header-actions">
@@ -43,10 +43,10 @@ export function StorefrontHeader() {
       </div>
       <nav className="category-nav" aria-label="Main navigation">
         <div className="wrap category-nav-inner">
-          <Link href="/#products">Shop all</Link>
-          <Link href="/#why-halisi">Why Halisi</Link>
-          <Link href="/#how-it-works">How checkout works</Link>
-          <Link href="/#support">Support</Link>
+          <Link href="/shop">All departments</Link>
+          {['Phones', 'TVs & Home', 'Audio', 'Wearables', 'Personal Care'].map((name) => <Link key={name} href={`/shop?category=${encodeURIComponent(name)}`}>{name}</Link>)}
+          <Link className="nav-deal" href="/shop?deals=1">Deals</Link>
+          <Link href="/help">Help</Link>
         </div>
       </nav>
     </header>
@@ -57,13 +57,13 @@ export function StorefrontHeader() {
           <div><p className="eyebrow">YOUR CART</p><h2 id="cart-title">Cart <span>({itemCount})</span></h2></div>
           <button className="icon-button" type="button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X size={19} /></button>
         </div>
-        <div className="cart-trust"><ShoppingBag size={16} /> Product and price are checked against the saved Jumia listing snapshot.</div>
+        <div className="cart-trust"><ShoppingBag size={16} /> Prices are checked again at checkout.</div>
         {items.length === 0 ? (
           <div className="empty-cart">
             <div className="empty-bag"><ShoppingBag /></div>
             <h3>Your cart is empty</h3>
-            <p>Browse the Jumia listing snapshot to add a product.</p>
-            <Link className="primary-button" href="/#products" onClick={() => setCartOpen(false)}>Browse products <ArrowRight size={15} /></Link>
+            <p>Browse the store to add a product.</p>
+            <Link className="primary-button" href="/shop" onClick={() => setCartOpen(false)}>Browse products <ArrowRight size={15} /></Link>
           </div>
         ) : <>
           <div className="cart-lines" aria-label="Cart items">
@@ -73,7 +73,7 @@ export function StorefrontHeader() {
               </Link>
               <div className="cart-line-copy">
                 <Link href={`/products/${item.slug}`} onClick={() => setCartOpen(false)}>{item.productName}</Link>
-                {item.variantTitle !== 'Default Title' && <small>{item.variantTitle}</small>}
+                {!['Default Title', 'Standard'].includes(item.variantTitle) && <small>{item.variantTitle}</small>}
                 <strong>{formatPrice(item.priceAmount, item.currencyCode)}</strong>
                 <div className="cart-line-actions">
                   <div className="quantity-stepper" aria-label={`Quantity for ${item.productName}`}>
@@ -91,11 +91,11 @@ export function StorefrontHeader() {
             <div><span>Subtotal</span><strong>{formatPrice(subtotal, currencyCode)}</strong></div>
             <div><span>Flat-rate delivery</span><strong>{formatPrice('500', currencyCode)}</strong></div>
             <div><span>Estimated total</span><strong>{formatPrice(subtotal + 500, currencyCode)}</strong></div>
-            <p>Delivery is KES 500 per order. Checkout stays paused until Halisi confirms direct-store stock.</p>
+            <p>Delivery is KES 500 per order.</p>
             <CheckoutButton items={items} />
           </div>
         </>}
-        <p className="drawer-footnote">Card details are entered on Stripe&apos;s secure checkout page.</p>
+        <p className="drawer-footnote">You approve payment on your own phone. We never see your M-Pesa PIN.</p>
       </aside>
     </div>}
   </>

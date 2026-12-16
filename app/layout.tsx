@@ -9,8 +9,8 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', displa
 
 export const metadata: Metadata = {
   title: 'Halisi Brand | Good tech. No guesswork.',
-  description: 'Explore Halisi Brand’s Jumia Itel Store listing snapshot, compare product details with Duck, and use Stripe-hosted checkout when verified Kenyan delivery rates are configured.',
-  metadataBase: new URL('https://halisibrand.co.ke'),
+  description: 'Shop phones, TVs, audio and home appliances in Kenya shillings at Halisi Brand.',
+  metadataBase: new URL('https://halisi254.co.ke'),
   generator: 'v0.app',
   icons: {
     icon: [

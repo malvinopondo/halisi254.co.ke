@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto'
-import Stripe from 'stripe'
-import { deliveryRates, directInventoryIsVerified } from '@/lib/delivery'
+import { randomBytes } from 'node:crypto'
 import { getProductByVariantId } from '@/lib/catalog'
+import { deliveryRates } from '@/lib/delivery'
+import { checkoutIsOpen, sendStkPush } from '@/lib/mpesa'
+import { recordOrder } from '@/lib/orders'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,29 +12,27 @@ const MAX_CART_LINES = 20
 const MAX_QUANTITY_PER_VARIANT = 10
 const MAX_TOTAL_QUANTITY = 20
 const JUMIA_PRODUCT_ID = /^jumia-[a-z0-9-]+$/
-const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 type CartRequest = {
-  idempotencyKey: string
+  name: string
+  phone: string
+  address: string
   items: Array<{ variantId: string; quantity: number }>
 }
 
-function amountToMinorUnits(amount: string, currencyCode: string, allowZero = false) {
-  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount)) throw new Error('Invalid amount.')
-  const fractionDigits = new Intl.NumberFormat('en', { style: 'currency', currency: currencyCode }).resolvedOptions().maximumFractionDigits ?? 2
-  const [whole, fraction = ''] = amount.split('.')
-  if (fraction.slice(fractionDigits).replace(/0/g, '').length > 0) throw new Error('Amount precision exceeds the currency precision.')
-  const scale = 10 ** fractionDigits
-  const fractionalAmount = Number((fraction + '0'.repeat(fractionDigits)).slice(0, fractionDigits) || '0')
-  const minor = Number(whole) * scale + fractionalAmount
-  if (!Number.isSafeInteger(minor) || (!allowZero && minor <= 0) || minor < 0) throw new Error('Amount is outside the supported range.')
-  return minor
+function normalizePhone(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const match = value.replace(/[\s()-]/g, '').match(/^(?:\+?254|0)([17]\d{8})$/)
+  return match ? `254${match[1]}` : null
 }
 
 function parseCart(body: unknown): CartRequest | null {
-  if (!body || typeof body !== 'object' || !('idempotencyKey' in body) || !('items' in body)) return null
-  const candidate = body as { idempotencyKey?: unknown; items?: unknown }
-  if (typeof candidate.idempotencyKey !== 'string' || !REQUEST_ID.test(candidate.idempotencyKey)) return null
+  if (!body || typeof body !== 'object' || !('items' in body)) return null
+  const candidate = body as { items?: unknown; name?: unknown; phone?: unknown; address?: unknown }
+  const name = typeof candidate.name === 'string' ? candidate.name.trim() : ''
+  const address = typeof candidate.address === 'string' ? candidate.address.trim() : ''
+  const phone = normalizePhone(candidate.phone)
+  if (name.length < 2 || name.length > 80 || address.length < 5 || address.length > 200 || !phone) return null
   if (!Array.isArray(candidate.items) || candidate.items.length < 1 || candidate.items.length > MAX_CART_LINES) return null
 
   const quantities = new Map<string, number>()
@@ -51,101 +50,61 @@ function parseCart(body: unknown): CartRequest | null {
   if (totalQuantity > MAX_TOTAL_QUANTITY) return null
 
   return {
-    idempotencyKey: candidate.idempotencyKey,
+    name,
+    phone,
+    address,
     items: [...quantities.entries()].map(([variantId, quantity]) => ({ variantId, quantity })).sort((a, b) => a.variantId.localeCompare(b.variantId)),
   }
 }
+
+// Best-effort guard against repeated prompts to one phone (per server instance).
+const lastPrompt = new Map<string, number>()
 
 function checkoutError(message: string, status: number) {
   return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
+export async function GET() {
+  return Response.json({ open: checkoutIsOpen() }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
 export async function POST(request: Request) {
   const origin = request.headers.get('origin')
-  if (!origin || origin !== new URL(request.url).origin) {
-    return checkoutError('Checkout requests must come from this storefront.', 403)
-  }
-
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return checkoutError('Checkout requests must use JSON.', 415)
-  }
-
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (contentLength > MAX_BODY_BYTES) return checkoutError('Your cart is too large to check out.', 413)
+  if (!origin || origin !== new URL(request.url).origin) return checkoutError('Checkout requests must come from this storefront.', 403)
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return checkoutError('Checkout requests must use JSON.', 415)
 
   const rawBody = await request.text()
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-    return checkoutError('Your cart is too large to check out.', 413)
-  }
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) return checkoutError('Your cart is too large to check out.', 413)
   const body: unknown = await Promise.resolve().then(() => JSON.parse(rawBody)).catch(() => null)
   const cart = parseCart(body)
-  if (!cart) return checkoutError('Your cart is invalid. Refresh it and try again.', 400)
+  if (!cart) return checkoutError('Check your name, Safaricom number, delivery address and cart, then try again.', 400)
+  if (!checkoutIsOpen()) return checkoutError('Online checkout is not open yet.', 409)
 
-  if (!deliveryRates.length) {
-    return checkoutError('Checkout is paused until Halisi adds verified Kenyan delivery rates.', 409)
+  let total = deliveryRates.reduce((sum, rate) => sum + Number(rate.amount), 0)
+  const lines: string[] = []
+  for (const item of cart.items) {
+    const listing = getProductByVariantId(item.variantId)
+    if (!listing || !listing.product.availableForSale || !listing.variant.availableForSale || listing.variant.currencyCode !== 'KES') {
+      return checkoutError('One or more products are no longer available. Refresh your cart.', 409)
+    }
+    total += Math.round(Number(listing.variant.priceAmount)) * item.quantity
+    lines.push(`${item.quantity} x ${listing.product.name}`)
   }
-  if (!directInventoryIsVerified) {
-    return checkoutError('Checkout is paused until Halisi confirms direct-store inventory.', 409)
-  }
 
-  const secretKey = process.env.STRIPE_SECRET_KEY
-  if (!secretKey) return checkoutError('Secure checkout is not configured yet.', 503)
+  if (Date.now() - (lastPrompt.get(cart.phone) ?? 0) < 60_000) return checkoutError('A prompt was just sent to this number. Wait a minute before trying again.', 429)
+  lastPrompt.set(cart.phone, Date.now())
 
+  const reference = `HL${randomBytes(4).toString('hex').toUpperCase()}`
+  const order = { reference, name: cart.name, phone: cart.phone, address: cart.address, items: lines.join('; '), total }
   try {
-    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = []
-    for (const item of cart.items) {
-      const listing = getProductByVariantId(item.variantId)
-      if (!listing || !listing.product.availableForSale || !listing.variant.availableForSale) {
-        return checkoutError('One or more products are no longer listed. Refresh your cart.', 409)
-      }
-      if (listing.variant.currencyCode !== 'KES') {
-        return checkoutError('The catalog price must be in KES before checkout can open.', 409)
-      }
-      lineItems.push({
-        quantity: item.quantity,
-        price_data: {
-          currency: 'kes',
-          unit_amount: amountToMinorUnits(listing.variant.priceAmount, 'KES'),
-          product_data: {
-            name: (listing.variant.title === 'Standard' ? listing.product.name : `${listing.product.name} — ${listing.variant.title}`).slice(0, 250),
-          },
-        },
-      })
-    }
-
-    for (const rate of deliveryRates) {
-      if (rate.currencyCode !== 'KES') return checkoutError('Delivery rates must be configured in KES.', 503)
-    }
-
-    const idempotencyKey = createHash('sha256')
-      .update(`${cart.idempotencyKey}:${JSON.stringify(cart.items)}`)
-      .digest('hex')
-    const stripe = new Stripe(secretKey)
-    const originUrl = new URL(request.url).origin
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      ui_mode: 'hosted_page',
-      line_items: lineItems,
-      shipping_address_collection: { allowed_countries: ['KE'] },
-      shipping_options: deliveryRates.map((rate) => ({
-        shipping_rate_data: {
-          type: 'fixed_amount',
-          display_name: rate.name,
-          fixed_amount: {
-            amount: amountToMinorUnits(rate.amount, rate.currencyCode, true),
-            currency: rate.currencyCode.toLowerCase(),
-          },
-        },
-      })),
-      phone_number_collection: { enabled: true },
-      success_url: `${originUrl}/?checkout=returned`,
-      cancel_url: `${originUrl}/?checkout=cancelled`,
-      metadata: { storefront: 'halisi', currency: 'KES' },
-    }, { idempotencyKey: `halisi-${idempotencyKey}` })
-
-    if (!session.url) return checkoutError('Stripe did not return a hosted checkout link.', 502)
-    return Response.json({ url: session.url }, { headers: { 'Cache-Control': 'no-store' } })
-  } catch {
-    return checkoutError('Secure checkout could not be started. Please try again.', 502)
+    // Record first, so no one is charged for an order we could not save.
+    await recordOrder({ ...order, status: 'started' })
+    const checkoutRequestId = await sendStkPush({ phone: cart.phone, amount: total, reference, origin })
+    await recordOrder({ reference, checkoutRequestId, status: 'prompt sent' }).catch((error) => console.error('order record', reference, checkoutRequestId, error))
+    return Response.json({ checkoutRequestId, reference, total }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('checkout', reference, error)
+    lastPrompt.delete(cart.phone)
+    return checkoutError('We could not start the M-Pesa payment. Please try again.', 502)
   }
 }

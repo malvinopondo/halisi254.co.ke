@@ -62,7 +62,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      setItems(readSavedCart(window.sessionStorage.getItem(storageKey)))
+      setItems(readSavedCart(window.localStorage.getItem(storageKey)))
     } catch {
       setItems([])
     } finally {
@@ -71,7 +71,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (ready) window.sessionStorage.setItem(storageKey, JSON.stringify(items))
+    if (!ready) return
+    try { window.localStorage.setItem(storageKey, JSON.stringify(items)) } catch {}
   }, [items, ready])
 
   const addItem = useCallback((product: StoreProduct, variant: StoreProductVariant, quantity: number) => {

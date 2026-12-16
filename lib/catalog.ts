@@ -35,20 +35,23 @@ export function formatPrice(amount: string | number, currencyCode = 'KES') {
   }).format(numericAmount)
 }
 
+import { NEW_PRODUCTS, PRODUCT_PHOTOS } from '@/lib/my-products'
+
 export const JUMIA_LISTING_CAPTURED_AT = '2026-11-26'
 
 function getListingImage(slug: string, category: string) {
-  if (slug.includes('buds')) return '/itel-earbuds.png'
-  if (slug.includes('watch')) return '/halisi-watch.png'
-  if (slug.includes('qled-tv')) return '/itel-television.png'
-  if (slug.includes('washing-machine')) return '/itel-washing-machine.png'
-  if (slug.includes('solar-lighting')) return '/itel-solar-lighting.png'
-  if (slug.includes('blender')) return '/itel-kitchen-appliance.png'
-  if (slug.includes('kettle')) return '/itel-kettle.png'
-  if (slug.includes('iron')) return '/itel-steam-iron.png'
-  if (category === 'Personal Care') return '/itel-grooming.png'
-  if (category === 'Phones') return '/halisi-phone.png'
-  return '/halisi-speaker.png'
+  if (slug.includes('it2165') || slug.includes('it2163')) return '/keypad-phone.svg'
+  if (slug.includes('buds')) return '/itel-earbuds.webp'
+  if (slug.includes('watch')) return '/halisi-watch.webp'
+  if (slug.includes('qled-tv')) return '/itel-television.webp'
+  if (slug.includes('washing-machine')) return '/itel-washing-machine.webp'
+  if (slug.includes('solar-lighting')) return '/itel-solar-lighting.webp'
+  if (slug.includes('blender')) return '/itel-kitchen-appliance.webp'
+  if (slug.includes('kettle')) return '/itel-kettle.webp'
+  if (slug.includes('iron')) return '/itel-steam-iron.webp'
+  if (category === 'Personal Care') return '/itel-grooming.webp'
+  if (category === 'Phones') return '/smartphone.svg'
+  return '/halisi-speaker.webp'
 }
 
 const JUMIA_PRODUCTS: StoreProduct[] = ([
@@ -107,8 +110,38 @@ const JUMIA_PRODUCTS: StoreProduct[] = ([
   }
 })
 
+const ADDED_PRODUCTS: StoreProduct[] = NEW_PRODUCTS.map((item) => {
+  const id = `jumia-${item.slug}`
+  const imageUrl = item.photo ?? '/placeholder.svg'
+  const price = String(item.price)
+  const was = item.wasPrice ? String(item.wasPrice) : null
+  return {
+    id, slug: item.slug, name: item.name, category: item.category, description: item.description,
+    imageUrl, availableForSale: item.inStock, currencyCode: 'KES', priceAmount: price, compareAtPriceAmount: was,
+    variants: [{ id, title: 'Standard', priceAmount: price, compareAtPriceAmount: was, currencyCode: 'KES', availableForSale: item.inStock, sku: null, imageUrl }],
+    tags: ['Halisi', item.category],
+  }
+})
+
+const ALL_PRODUCTS: StoreProduct[] = [...ADDED_PRODUCTS, ...JUMIA_PRODUCTS].map((product) => {
+  const photo = PRODUCT_PHOTOS[product.slug]
+  return photo ? { ...product, imageUrl: photo, variants: product.variants.map((variant) => ({ ...variant, imageUrl: photo })) } : product
+})
+
+export function isJumiaListing(product: StoreProduct): boolean {
+  return product.tags.includes('Jumia-listed')
+}
+
+export function isRealPhoto(imageUrl: string | null): boolean {
+  return Boolean(imageUrl?.startsWith('/products/'))
+}
+
+export function savingAmount(product: StoreProduct): number {
+  return Math.max(0, Number(product.compareAtPriceAmount ?? 0) - Number(product.priceAmount))
+}
+
 export async function getProducts(): Promise<StoreProduct[]> {
-  return JUMIA_PRODUCTS
+  return ALL_PRODUCTS
 }
 
 const POPULAR_PRODUCT_SLUGS = new Set(['itel-p80-rock-black', 'itel-budsplay-earbuds', 'itel-43-qled-tv'])
@@ -118,11 +151,11 @@ export function isPopularProduct(product: StoreProduct): boolean {
 }
 
 export function getProductByHandle(handle: string): StoreProduct | null {
-  return JUMIA_PRODUCTS.find((product) => product.slug === handle) ?? null
+  return ALL_PRODUCTS.find((product) => product.slug === handle) ?? null
 }
 
 export function getProductByVariantId(id: string): { product: StoreProduct; variant: StoreProductVariant } | null {
-  for (const product of JUMIA_PRODUCTS) {
+  for (const product of ALL_PRODUCTS) {
     const variant = product.variants.find((item) => item.id === id)
     if (variant) return { product, variant }
   }

@@ -50,7 +50,7 @@ export function DuckAssistant() {
       {open && (
         <section className="duck-panel" aria-label="Duck, the Halisi shopping assistant">
           <header className="duck-panel-header">
-            <span className="duck-avatar"><Image src="/halisi-duck.png" alt="" width={52} height={52} /></span>
+            <span className="duck-avatar"><Image src="/halisi-duck.webp" alt="" width={52} height={52} /></span>
             <div className="duck-title"><strong>Duck</strong><span><i /> Halisi shopping assistant</span></div>
             <button className="duck-close" type="button" aria-label="Close assistant" onClick={() => setOpen(false)}><X size={18} /></button>
           </header>
@@ -91,7 +91,7 @@ export function DuckAssistant() {
         </section>
       )}
       <button className={`duck-launcher ${open ? 'duck-launcher-open' : ''}`} type="button" aria-label={open ? 'Close Duck shopping assistant' : 'Chat with Duck, the Halisi shopping assistant'} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <X size={23} /> : <><Image src="/halisi-duck.png" alt="" width={54} height={54} /><span className="duck-launcher-dot" /><span className="duck-launcher-label"><MessageCircle size={13} /> Ask Duck</span></>}
+        {open ? <X size={23} /> : <><Image src="/halisi-duck.webp" alt="" width={54} height={54} /><span className="duck-launcher-dot" /><span className="duck-launcher-label"><MessageCircle size={13} /> Ask Duck</span></>}
       </button>
     </div>
   )
