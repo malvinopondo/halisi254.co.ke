@@ -6,13 +6,13 @@ import { savingAmount } from '@/lib/catalog'
 import { ProductCard } from '@/components/storefront/product-card'
 import { useSaved } from '@/components/storefront/wishlist-button'
 
-export type ShopFilters = { category?: string; deals?: boolean; saved?: boolean }
+export type ShopFilters = { category?: string; deals?: boolean; saved?: boolean; max?: number }
 
 export function CatalogBrowser({ products, initial = {} }: { products: StoreProduct[]; initial?: ShopFilters }) {
   const categories = Array.from(new Set(products.map((product) => product.category))).sort()
   const [category, setCategory] = useState(initial.category ?? 'All')
   const [sort, setSort] = useState('featured')
-  const [maxPrice, setMaxPrice] = useState(0)
+  const [maxPrice, setMaxPrice] = useState(initial.max ?? 0)
   const [deals, setDeals] = useState(Boolean(initial.deals))
   const [savedOnly, setSavedOnly] = useState(Boolean(initial.saved))
   const saved = useSaved()

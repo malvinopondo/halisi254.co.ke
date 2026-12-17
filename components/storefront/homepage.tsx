@@ -1,35 +1,30 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, CreditCard, Sparkles, Tag, Truck } from 'lucide-react'
+import { ArrowRight, ShoppingBag, Smartphone, Sparkles, Tag, Truck } from 'lucide-react'
 import type { StoreProduct } from '@/lib/catalog'
 import { formatPrice, savingAmount } from '@/lib/catalog'
 import { ProductCard } from '@/components/storefront/product-card'
 import { CatalogBrowser } from '@/components/storefront/catalog-browser'
+import { HeroSpotlight } from '@/components/storefront/hero-spotlight'
+import { WhatsAppLink } from '@/components/storefront/whatsapp-link'
 import { AskDuckButton } from '@/components/storefront/ask-duck-button'
 
 export function Homepage({ products }: { products: StoreProduct[] }) {
   const categories = Array.from(new Set(products.map((product) => product.category))).sort()
   const deals = [...products].filter((product) => savingAmount(product) > 0).sort((a, b) => savingAmount(b) - savingAmount(a)).slice(0, 4)
-  const tv = products.find((product) => product.category === 'TVs & Home' && product.slug.includes('tv')) ?? products[0]
-  const phone = products.find((product) => product.slug === 'itel-p80-rock-black') ?? products[1]
-
+  const featured = ['itel-43-qled-tv', 'itel-p80-rock-black', 'itel-budsplay-earbuds', 'itel-ixqg80-washing-machine']
+    .map((slug) => products.find((product) => product.slug === slug))
+    .filter((product): product is StoreProduct => Boolean(product))
   return <main>
-    <section className="shop-hero wrap">
-      {tv && <Link className="hero-banner hero-banner-main" href={`/products/${tv.slug}`}>
-        <div><p className="eyebrow">TVS &amp; HOME</p><h1>Big screen, sensible price.</h1><p>{tv.name}</p><strong>{formatPrice(tv.priceAmount)}</strong><span className="primary-button">Shop now <ArrowRight size={15} /></span></div>
-        <span className="hero-banner-art">{tv.imageUrl && <Image src={tv.imageUrl} alt="" fill priority sizes="(max-width: 760px) 92vw, 420px" />}</span>
-      </Link>}
-      {phone && <Link className="hero-banner hero-banner-side" href={`/products/${phone.slug}`}>
-        <div><p className="eyebrow">PHONES</p><h2>{phone.name}</h2><strong>{formatPrice(phone.priceAmount)}</strong></div>
-        <span className="hero-banner-art">{phone.imageUrl && <Image src={phone.imageUrl} alt="" fill priority sizes="(max-width: 760px) 92vw, 380px" />}</span>
-      </Link>}
-    </section>
+    <HeroSpotlight products={featured} />
 
-    <section className="perks wrap" aria-label="Shopping with Halisi">
-      <div><Truck size={20} /><span><strong>KES 500 delivery</strong><small>One flat fee per order</small></span></div>
-      <div><CreditCard size={20} /><span><strong>Pay with M-Pesa</strong><small>Approve on your phone</small></span></div>
-      <div><Tag size={20} /><span><strong>Clear prices</strong><small>Shown in Kenya shillings</small></span></div>
-      <div><Sparkles size={20} /><span><strong>Ask Duck</strong><small>Help comparing products</small></span></div>
+    <section className="trust-strip" aria-label="Shopping with Halisi">
+      <div className="wrap trust-strip-inner">
+        <div><Truck size={19} /><span><strong>KES 500 delivery</strong><small>One flat fee, however many items</small></span></div>
+        <div><Smartphone size={19} /><span><strong>Pay with M-Pesa</strong><small>Approve on your own phone</small></span></div>
+        <div><Tag size={19} /><span><strong>Clear prices</strong><small>Shown in Kenya shillings</small></span></div>
+        <div><Sparkles size={19} /><span><strong>Plain-language help</strong><small>Ask Duck to compare products</small></span></div>
+      </div>
     </section>
 
     <section className="wrap home-section" aria-labelledby="departments-title">
@@ -50,14 +45,34 @@ export function Homepage({ products }: { products: StoreProduct[] }) {
       <div className="product-grid">{deals.map((product) => <ProductCard key={product.id} product={product} />)}</div>
     </section>}
 
+    <section className="wrap home-section" aria-labelledby="budget-title">
+      <h2 id="budget-title">Shop by budget</h2>
+      <div className="budget-grid">
+        {[2000, 5000, 15000, 30000].map((max) => <Link key={max} href={`/shop?max=${max}`}><small>Up to</small><strong>{formatPrice(max)}</strong><span>{products.filter((product) => Number(product.priceAmount) <= max).length} products <ArrowRight size={13} /></span></Link>)}
+      </div>
+    </section>
+
     <section className="wrap home-section" id="products">
-      <h2>All products</h2>
+      <div className="section-heading"><div><p className="eyebrow">THE CATALOG</p><h2>Shop the <em>catalog.</em></h2></div></div>
       <CatalogBrowser products={products} />
     </section>
 
-    <section className="support-section wrap" id="support">
-      <div><p className="eyebrow">NEED A HAND?</p><h2>Get a clear answer before you buy.</h2><p>Ask Duck to compare products, or read how delivery and payment work.</p></div>
-      <div className="support-actions"><AskDuckButton /><Link href="/help">Delivery &amp; payment help</Link></div>
+    <section className="confidence-section" id="how-it-works">
+      <div className="wrap">
+        <div className="section-heading"><div><p className="eyebrow">HOW ORDERING WORKS</p><h2>Three steps, <em>no guesswork.</em></h2></div></div>
+        <div className="confidence-grid">
+          <article><span className="confidence-icon"><ShoppingBag size={20} /></span><h3>1. Add to cart</h3><p>Pick your items. Delivery stays KES 500 for the whole order.</p></article>
+          <article><span className="confidence-icon"><Smartphone size={20} /></span><h3>2. Pay with M-Pesa</h3><p>Enter your number and approve the prompt with your PIN. We never see it.</p></article>
+          <article><span className="confidence-icon"><Truck size={20} /></span><h3>3. Get it delivered</h3><p>Keep your order number. We deliver to the address you give at checkout.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section className="cta-band" id="support">
+      <div className="wrap">
+        <div><h2>Not sure which one to get?</h2><p>Tell Duck your budget and what you need it for.</p></div>
+        <div className="support-actions"><AskDuckButton /><WhatsAppLink message="Hello Halisi, I need help choosing a product." /><Link href="/shop?deals=1">Browse deals</Link></div>
+      </div>
     </section>
   </main>
 }

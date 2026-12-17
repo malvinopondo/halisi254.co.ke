@@ -3,8 +3,11 @@ import 'server-only'
 const env = (name: string) => process.env[name]?.trim() ?? ''
 
 export function checkoutIsOpen() {
-  return env('STOCK_CONFIRMED') === 'true' &&
-    ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY', 'MPESA_CALLBACK_SECRET', 'ORDER_WEBHOOK_URL'].every((name) => env(name))
+  const missing = ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY', 'MPESA_CALLBACK_SECRET', 'ORDER_WEBHOOK_URL'].filter((name) => !env(name))
+  if (env('STOCK_CONFIRMED') !== 'true') missing.push('STOCK_CONFIRMED=true')
+  // Shows in Vercel logs (names only, never values) so setup problems are easy to find.
+  if (missing.length) console.warn(`Checkout closed. Missing: ${missing.join(', ')}`)
+  return missing.length === 0
 }
 
 const baseUrl = () => env('MPESA_ENV') === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke'

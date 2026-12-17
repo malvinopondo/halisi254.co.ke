@@ -7,6 +7,7 @@ import { ArrowLeft, Check, ChevronRight, Minus, Plus, ShieldCheck, ShoppingBag, 
 import type { StoreProduct } from '@/lib/catalog'
 import { formatPrice, isJumiaListing, isPopularProduct, isRealPhoto } from '@/lib/catalog'
 import { useCart } from '@/components/storefront/cart-provider'
+import { WhatsAppLink } from '@/components/storefront/whatsapp-link'
 import { WishlistButton } from '@/components/storefront/wishlist-button'
 import { ProductCard } from '@/components/storefront/product-card'
 
@@ -66,9 +67,11 @@ export function ProductDetail({ product, relatedProducts }: { product: StoreProd
           </div>
           <button className="primary-button add-button" type="button" disabled={!canBuy} onClick={() => addToCart()}><ShoppingBag size={16} />{added ? 'Added to cart' : canBuy ? 'Add to cart' : 'Unavailable'}</button>
         </div>
-        {canBuy && <button className="buy-now-button" type="button" onClick={() => addToCart(true)}><ShieldCheck size={15} /> Review cart and delivery</button>}
+        {canBuy && <button className="buy-now-button" type="button" onClick={() => addToCart(true)}><ShieldCheck size={15} /> Buy now with M-Pesa</button>}
+        <WhatsAppLink message={`Hello Halisi, is this available? ${product.name}`} label="Ask about this on WhatsApp" />
       </div>
     </section>
+    {canBuy && <div className="mobile-buy-bar"><div><small>{quantity === 1 ? 'Price' : `Total for ${quantity}`}</small><strong>{formatPrice(Number(priceAmount) * quantity, currencyCode)}</strong></div><button type="button" className="primary-button" onClick={() => addToCart(true)}>Buy now</button></div>}
     {relatedProducts.length > 0 && <section className="wrap related-products"><div className="section-heading"><div><p className="eyebrow">MORE FROM THE CATALOG</p><h2>Explore <em>related tech.</em></h2></div><Link href="/shop">View all products <ChevronRight size={15} /></Link></div><div className="product-grid">{[...relatedProducts].sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)).slice(0, 4).map((item) => <ProductCard key={item.id} product={item} compact />)}</div></section>}
   </main>
 }

@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { ArrowRight, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { formatPrice } from '@/lib/catalog'
 import { useCart } from '@/components/storefront/cart-provider'
+import { CartAddOns } from '@/components/storefront/cart-add-ons'
+import { WhatsAppLink } from '@/components/storefront/whatsapp-link'
 import { CheckoutButton } from '@/components/storefront/checkout-button'
 
 export function StorefrontHeader() {
@@ -87,12 +89,14 @@ export function StorefrontHeader() {
               <strong className="cart-line-total">{formatPrice(Number(item.priceAmount) * item.quantity, item.currencyCode)}</strong>
             </article>)}
           </div>
+          <CartAddOns />
           <div className="cart-summary">
             <div><span>Subtotal</span><strong>{formatPrice(subtotal, currencyCode)}</strong></div>
             <div><span>Flat-rate delivery</span><strong>{formatPrice('500', currencyCode)}</strong></div>
             <div><span>Estimated total</span><strong>{formatPrice(subtotal + 500, currencyCode)}</strong></div>
             <p>Delivery is KES 500 per order.</p>
             <CheckoutButton items={items} />
+            <WhatsAppLink label="Order on WhatsApp instead" message={`Hello Halisi, I would like to order:\n${items.map((item) => `${item.quantity} x ${item.productName}`).join('\n')}\nTotal with delivery: ${formatPrice(subtotal + 500, currencyCode)}`} />
           </div>
         </>}
         <p className="drawer-footnote">You approve payment on your own phone. We never see your M-Pesa PIN.</p>
